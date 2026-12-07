@@ -368,6 +368,18 @@ function createRow(segment, index) {
   stamp.onclick = () => playOriginal(segment.start);
   meta.append(stamp);
   transcript.append(meta, el("p", "segment-text", segment.text));
+  if (segment.candidates?.length) {
+    const compare = el("div", "candidates");
+    segment.candidates.forEach((c) => {
+      const line = el("p", "candidate");
+      line.append(el("span", "candidate-label", c.label));
+      c.words.forEach(([word, differs]) => {
+        line.append(" ", el("span", differs ? "word-diff" : "", word));
+      });
+      compare.append(line);
+    });
+    transcript.append(compare);
+  }
   if (segment.quality_flags?.length) {
     const flags = el("div", "quality-flags");
     segment.quality_flags.forEach((f) =>

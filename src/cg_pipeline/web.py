@@ -19,10 +19,47 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
+from rapidfuzz.distance import Levenshtein
 
 from .io_utils import read_json, write_json
 from .runtime.audio import AUDIO_SUFFIXES
+from .stages.text import normalize
 from .web_store import ExperimentStore
+
+
+# Per-segment candidates shown beside the final text, on the same Pyannote boundaries.
+CANDIDATES = [
+    ("Gipformer 8s", "gipformer/continuous-speaker-8s.json"),
+    ("Cohere 8s", "cohere/continuous-speaker-8s.json"),
+]
+
+
+def attach_candidates(pipeline: Path, segments: list[dict]) -> None:
+    """Add each candidate's words, marking those that differ from the other candidate."""
+    by_span = []
+    for _, name in CANDIDATES:
+        document = read_json(pipeline / name)
+        if document is None:
+            return
+        by_span.append(
+            {(round(s["start"], 3), round(s["end"], 3)): s["text"] for s in document["segments"]}
+        )
+    for segment in segments:
+        key = (round(segment["start"], 3), round(segment["end"], 3))
+        if not all(key in spans for spans in by_span):
+            continue
+        words = [normalize(spans[key]).split() for spans in by_span]
+        differs = [[True] * len(w) for w in words]
+        for edit in Levenshtein.opcodes(words[0], words[1]):
+            if edit.tag == "equal":
+                differs[0][edit.src_start : edit.src_end] = [False] * (edit.src_end - edit.src_start)
+                differs[1][edit.dest_start : edit.dest_end] = [False] * (
+                    edit.dest_end - edit.dest_start
+                )
+        segment["candidates"] = [
+            {"label": label, "words": [[w, d] for w, d in zip(ws, ds, strict=True)]}
+            for (label, _), ws, ds in zip(CANDIDATES, words, differs, strict=True)
+        ]
 
 
 class RunRequest(BaseModel):
@@ -220,6 +257,7 @@ def create_app(root: Path | None = None, *, execute_jobs: bool = True) -> FastAP
                 write_json(cache, peaks)
         for segment, waveform in zip(result["segments"], peaks, strict=True):
             segment["waveform"] = waveform
+        attach_candidates(store.folder(run_id) / "pipeline", result["segments"])
         return result
 
     @app.get("/api/runs/{run_id}/audio")

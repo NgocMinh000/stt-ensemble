@@ -770,6 +770,26 @@ h1 {
   color: var(--muted);
   font-style: italic;
 }
+.candidates {
+  margin: -6px 0 13px;
+  font-size: 13px;
+  line-height: 1.7;
+  max-width: 76ch;
+  color: var(--muted);
+}
+.candidate {
+  margin: 2px 0;
+  overflow-wrap: anywhere;
+}
+.candidate-label {
+  display: inline-block;
+  min-width: 92px;
+  font-weight: 600;
+}
+.word-diff {
+  color: #d32f2f;
+  font-weight: 600;
+}
 .review-actions {
   display: flex;
   gap: 12px;
