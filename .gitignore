@@ -1,0 +1,42 @@
+# Python environment and caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.cache/
+.env
+.env.*
+
+# Model weights (downloaded with `cg-stt download`)
+models/
+
+# User audio, results and run history
+input/*
+!input/.gitkeep
+output/
+data/
+.web-data/
+
+# Tests, build artifacts and local tooling output
+tests/
+dist/
+graphify-out/
+.taste-skill/
+CLEANUP_REPORT.json
+GRAPH_SCOPE_CLEANUP.json
+PIPELINE_INSTALL.md
+
+# Audio files anywhere
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.aac
+*.wma
+*.aiff
+*.aif
+*.webm

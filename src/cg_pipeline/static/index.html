@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#e9eff1" />
+    <title>Âm bản · Kiểm thử nhận dạng tiếng nói</title>
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <div class="app-frame">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="Âm bản, trang kiểm thử"
+          ><span class="brand-mark" aria-hidden="true">≋</span> Âm bản<span
+            class="brand-caption"
+            >Phòng kiểm thử</span
+          ></a
+        >
+        <div class="connection">
+          <span class="dot"></span><span id="connection">Đang kết nối</span>
+        </div>
+        <button
+          id="mobile-settings"
+          class="mobile-only icon-button"
+          aria-label="Mở cấu hình"
+          aria-expanded="false"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path d="M4 6h16M4 12h16M4 18h16" />
+          </svg>
+        </button>
+      </header>
+      <aside class="sidebar" id="sidebar">
+        <div class="side-heading">
+          <span>Cấu hình thử nghiệm</span
+          ><button
+            id="close-settings"
+            class="mobile-only icon-button"
+            aria-label="Đóng cấu hình"
+          >
+            ×
+          </button>
+        </div>
+        <form id="run-form">
+          <label class="field-label" for="file-select">Nguồn audio</label
+          ><select
+            id="file-select"
+            required
+            aria-label="Chọn file audio"
+          ></select>
+          <label class="upload-button" for="upload"
+            >＋ Thêm file audio<input
+              id="upload"
+              type="file"
+              accept="audio/*,.m4a,.wav,.mp3,.flac,.ogg,.opus,.webm"
+              hidden
+          /></label>
+          <p id="file-info" class="help"></p>
+          <div class="preset-note">
+            <strong>Cohere + Gipformer + Pyannote</strong>
+            <p>Gộp 4 bản chép. Pyannote chọn điểm cắt theo 3 người nói, giữ toàn bộ audio.</p>
+            <p>Timestamp ước lượng · Không gán nhãn người nói. Nghe đối chiếu để kiểm tra từ bị thiếu hoặc sai.</p>
+          </div>
+          <label class="field-label" for="run-name">Tên lần thử (tùy chọn)</label>
+          <input id="run-name" maxlength="80" placeholder="Ví dụ: hội thoại ngày hôm nay" />
+          <button id="run-button" class="primary-button" type="submit" disabled>
+            <span aria-hidden="true">▶</span> Chạy thử
+          </button>
+          <p class="help local-note">
+            Xử lý trên Ubuntu này. File và kết quả được lưu cục bộ.
+          </p>
+        </form>
+        <div class="sidebar-bottom">
+          <span class="dot"></span><span id="gpu-name">Đang kiểm tra GPU</span>
+        </div>
+      </aside>
+      <main class="sheet">
+        <div class="page-heading">
+          <div>
+            <h1>Đối chiếu bản chép</h1>
+            <p>Nghe từng đoạn. Kiểm tra từng câu.</p>
+          </div>
+          <div class="export-group">
+            <span>Xuất</span
+            ><a data-format="txt" class="export-link" aria-disabled="true"
+              >TXT</a
+            ><a data-format="srt" class="export-link" aria-disabled="true"
+              >SRT</a
+            ><a data-format="json" class="export-link" aria-disabled="true"
+              >JSON</a
+            >
+          </div>
+        </div>
+        <section class="experiment-bar" aria-label="Lần chạy">
+          <div class="experiment-select">
+            <label class="field-label" for="run-select">Lần thử đang xem</label
+            ><select id="run-select" aria-label="Chọn kết quả lần thử"></select>
+          </div>
+          <div id="run-config" class="config-tags"></div>
+          <button id="reuse" class="text-button">Chọn lại audio ↗</button>
+        </section>
+        <div id="job-status" class="job-status" hidden aria-live="polite">
+          <div>
+            <strong id="job-label"></strong><span id="job-detail"></span>
+          </div>
+          <progress id="job-progress"></progress
+          ><button id="cancel-job" class="text-button">Hủy chạy</button>
+        </div>
+        <div id="error-banner" class="error-banner" role="alert" hidden></div>
+        <section
+          class="source-player"
+          id="source-player"
+          hidden
+          aria-label="Nghe toàn bộ file"
+        >
+          <div class="source-icon" aria-hidden="true">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M9 18V5l12-2v13M9 8l12-2" />
+              <ellipse cx="6" cy="18" rx="3" ry="3" />
+              <ellipse cx="18" cy="16" rx="3" ry="3" />
+            </svg>
+          </div>
+          <div class="source-details">
+            <strong id="source-name"></strong><span id="source-meta"></span>
+          </div>
+          <audio
+            id="full-audio"
+            controls
+            preload="metadata"
+            aria-label="Nghe toàn bộ audio"
+          ></audio>
+        </section>
+        <p id="timing-notice" class="timing-notice" hidden>Timestamp ước lượng bằng căn chỉnh text. Nghe audio gốc quanh mốc để kiểm tra từ bị thiếu hoặc lệch đoạn.</p>
+        <div class="review-toolbar">
+          <div class="results-summary">
+            <strong id="segment-count">Chưa có kết quả</strong
+            ><button id="warning-shortcut" class="warning-link" hidden></button>
+          </div>
+          <div class="filters">
+            <label class="search"
+              ><span aria-hidden="true">⌕</span
+              ><input
+                id="search"
+                type="search"
+                placeholder="Tìm trong bản chép…"
+                aria-label="Tìm trong bản chép" /></label
+            ><label class="review-filter"
+              ><input id="only-warnings" type="checkbox" /> Cần kiểm tra</label
+            ><label class="speed-label"
+              >Tốc độ
+              <select id="playback-speed" aria-label="Tốc độ nghe">
+                <option value="0.75">0.75×</option>
+                <option value="1" selected>1×</option>
+                <option value="1.25">1.25×</option>
+                <option value="1.5">1.5×</option>
+              </select></label
+            >
+          </div>
+        </div>
+        <div class="column-head">
+          <span>Đoạn audio <small>/ trên dòng thời gian gốc</small></span
+          ><span>Timestamp & bản chép <small id="review-count"></small></span>
+        </div>
+        <div id="results" aria-live="polite">
+          <div class="empty-state">
+            <span class="empty-mark">≋</span>
+            <h2>Bắt đầu từ một đoạn âm thanh</h2>
+            <p>
+              Chọn file audio và chạy thử. Các đoạn nghe và bản chép sẽ xuất
+              hiện cạnh nhau tại đây.
+            </p>
+          </div>
+        </div>
+        <footer class="page-footer">
+          <span>Cohere · Gipformer · Pyannote</span
+          ><span id="result-footnote">Timestamp theo đoạn trên audio gốc</span>
+        </footer>
+      </main>
+    </div>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>
