@@ -7,7 +7,7 @@ Audio -> FFmpeg mono 16 kHz -> Pyannote chọn biên 3 người nói
       -> Cohere + Gipformer -> gộp 3 bản chép -> text và timestamp đoạn
 ```
 
-Cohere chạy một nhánh theo biên Pyannote tối đa 12 giây, có phục hồi đoạn lỗi. Gipformer chạy nhánh 20 giây và nhánh theo biên Pyannote, trên CPU song song với Pyannote/Cohere trên GPU. Tổng cộng 3 lượt ASR để tạo 3 ứng viên; timestamp theo đoạn Cohere trên biên Pyannote. Giữ toàn bộ audio. Timestamp là mốc ước lượng bằng căn chỉnh text; đầu ra không gán nhãn người nói.
+Cohere chạy một nhánh theo biên Pyannote tối đa 8 giây, có phục hồi đoạn lỗi; đoạn Cohere không phục hồi được dùng text Gipformer của đúng đoạn đó. Gipformer chạy nhánh 20 giây và nhánh theo biên Pyannote, trên CPU song song với Pyannote/Cohere trên GPU. Tổng cộng 3 lượt ASR để tạo 3 ứng viên; timestamp theo đoạn Gipformer trên biên Pyannote. Giữ toàn bộ audio. Timestamp là mốc ước lượng bằng căn chỉnh text; đầu ra không gán nhãn người nói.
 
 Chưa có số đo WER được xác nhận cho cấu hình này. Xử lý hoàn tất không bảo đảm transcript đúng và đủ từng từ.
 

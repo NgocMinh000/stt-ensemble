@@ -74,10 +74,11 @@ def main():
         cache_path.write_text(json.dumps(cache, indent=2) + "\n")
     turns = cache["diarization"]["exclusive_speaker_diarization"]
     plans = {}
-    spans = continuous_spans(audio, turns, 12)
-    plans["continuous-speaker-12s"] = {
+    # 8 s: Cohere omitted leading words on 12 s segments far more often than on 8 s ones.
+    spans = continuous_spans(audio, turns, 8)
+    plans["continuous-speaker-8s"] = {
         "spans": spans,
-        "window": 12,
+        "window": 8,
         "basis": "pyannote speaker changes with complete audio coverage",
     }
     for plan in plans.values():

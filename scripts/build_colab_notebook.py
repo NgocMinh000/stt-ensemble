@@ -102,7 +102,7 @@ def main():
        Token cần quyền đọc cả hai repo gated. Không dán token vào mã nguồn.
     4. Tải model → upload audio → chạy pipeline → nghe/đối chiếu → tải kết quả.
 
-    **Cấu hình được giữ:** Pyannote cố định **3 người nói**, chia liên tục tối đa 12 giây
+    **Cấu hình được giữ:** Pyannote cố định **3 người nói**, chia liên tục tối đa 8 giây
     theo biên đổi người nói; Cohere theo biên Pyannote và phục hồi đoạn lỗi;
     Gipformer modified beam search 4 với đoạn 20 giây và biên Pyannote; gộp 3 transcript.
     Không cắt bỏ khoảng audio bằng VAD. Cohere/Pyannote dùng CUDA, Gipformer ONNX dùng CPU.
@@ -438,9 +438,9 @@ def main():
 
     BRANCHES = {
         "Kết quả cuối (gộp 3 transcript)": "transcript.json",
-        "Cohere: biên Pyannote": "cohere/continuous-speaker-12s.json",
+        "Cohere: biên Pyannote": "cohere/continuous-speaker-8s.json",
         "Gipformer: 20 giây": "gipformer/gipformer-20s-modified_beam_search.json",
-        "Gipformer: biên Pyannote": "gipformer/continuous-speaker-12s.json",
+        "Gipformer: biên Pyannote": "gipformer/continuous-speaker-8s.json",
     }
     run_picker = widgets.Dropdown(
         options=[(f"{i+1}. {Path(r['audio']).name}", i) for i, r in enumerate(RUNS)],

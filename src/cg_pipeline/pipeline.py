@@ -128,7 +128,7 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
             message="Pyannote · mốc đổi 3 người nói",
         )
         document = json.loads((output / "plans.json").read_text())
-        document["plans"] = {"continuous-speaker-12s": document["plans"]["continuous-speaker-12s"]}
+        document["plans"] = {"continuous-speaker-8s": document["plans"]["continuous-speaker-8s"]}
         plan = output / "selected-plans.json"
         write_json(plan, document)
         gipformer_plan = start(
@@ -149,21 +149,25 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
             "--plans",
             plan,
             log="cohere.log",
-            message="Cohere · biên Pyannote 12 giây",
+            message="Cohere · biên Pyannote 8 giây",
         )
-        notify("Gipformer · đoạn 20 giây và biên Pyannote 12 giây")
+        notify("Gipformer · đoạn 20 giây và biên Pyannote 8 giây")
         finish(*gipformer_base, "Gipformer · đoạn 20 giây")
-        finish(*gipformer_plan, "Gipformer · biên Pyannote 12 giây")
-        # Timestamps follow the Cohere segments on Pyannote boundaries (<= 12 s).
-        anchor = output / "cohere/continuous-speaker-12s.json"
+        finish(*gipformer_plan, "Gipformer · biên Pyannote 8 giây")
+        # Timestamps follow the Gipformer segments on Pyannote boundaries (<= 8 s):
+        # the vote agrees with Gipformer far more often than with Cohere. The same
+        # Gipformer segments replace Cohere segments that recovery could not decode.
+        gipformer_speaker = output / "gipformer/continuous-speaker-8s.json"
         run(
             "fusion.py",
             output / "combined.json",
             output / "gipformer/gipformer-20s-modified_beam_search.json",
-            anchor,
-            output / "gipformer/continuous-speaker-12s.json",
+            output / "cohere/continuous-speaker-8s.json",
+            gipformer_speaker,
             "--anchor",
-            anchor,
+            gipformer_speaker,
+            "--fill-unresolved",
+            gipformer_speaker,
             log="consensus.log",
             message="Gộp 3 transcript và căn timestamp",
         )
