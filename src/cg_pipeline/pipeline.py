@@ -1,4 +1,4 @@
-"""Four-candidate / five-pass no-Qwen preset, with isolated model processes."""
+"""Three-candidate / three-pass no-Qwen preset, with isolated model processes."""
 
 from __future__ import annotations
 
@@ -48,42 +48,22 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
     started = time.monotonic()
     audio_dir = output / "audio"
     audio_dir.mkdir()
+    background = []
 
     def notify(message):
         if progress:
             write_json(progress, {"stage": "processing", "message": message})
 
     try:
-        notify("Chuẩn hóa audio và cân âm lượng")
+        notify("Chuẩn hóa audio")
         waveform = decode_audio(source, audio_dir / "original.wav")
-        filters = "dynaudnorm=f=250:g=15:p=0.9:m=5"
-        subprocess.run(
-            [
-                "ffmpeg",
-                "-nostdin",
-                "-v",
-                "error",
-                "-i",
-                str(audio_dir / "original.wav"),
-                "-af",
-                filters,
-                "-ar",
-                "16000",
-                "-c:a",
-                "pcm_f32le",
-                str(audio_dir / "dynamic.wav"),
-            ],
-            check=True,
-        )
         variants = {
-            name: {
+            "original": {
                 "samples": len(waveform),
                 "rate": 16000,
-                "sha256": hashlib.sha256((audio_dir / f"{name}.wav").read_bytes()).hexdigest(),
+                "sha256": hashlib.sha256((audio_dir / "original.wav").read_bytes()).hexdigest(),
             }
-            for name in ("original", "dynamic")
         }
-        variants["dynamic"]["filters"] = filters
         write_json(
             audio_dir / "manifest.json",
             {
@@ -104,23 +84,42 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
         )
         stages = Path(__file__).parent / "stages"
 
-        def run(script, *parameters, log, message):
-            notify(message)
+        def start(script, *parameters, log):
             path = output / log
             with path.open("w", encoding="utf-8") as stream:
-                process = subprocess.run(
+                process = subprocess.Popen(
                     [sys.executable, str(stages / script), *map(str, parameters)],
                     cwd=output,
                     env=environment,
                     stdout=stream,
                     stderr=subprocess.STDOUT,
-                    check=False,
                 )
-            if process.returncode:
+            return process, path
+
+        def finish(process, path, message):
+            if process.wait():
                 raise PipelineError(
                     f"{message} failed; see {path}\n{path.read_text(errors='replace')[-1500:]}"
                 )
 
+        def run(script, *parameters, log, message):
+            notify(message)
+            finish(*start(script, *parameters, log=log), message)
+
+        # Gipformer runs on CPU and needs no GPU result, so both of its passes run
+        # in the background while Pyannote and Cohere use the GPU. Outputs are
+        # identical to running them one after another.
+        gipformer_base = start(
+            "gipformer.py",
+            audio_dir,
+            output / "gipformer",
+            "--model",
+            "gipformer",
+            "--windows",
+            20,
+            log="gipformer-base.log",
+        )
+        background.append(gipformer_base[0])
         run(
             "planning.py",
             audio_dir,
@@ -132,47 +131,7 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
         document["plans"] = {"continuous-speaker-12s": document["plans"]["continuous-speaker-12s"]}
         plan = output / "selected-plans.json"
         write_json(plan, document)
-        run(
-            "cohere.py",
-            audio_dir,
-            output / "cohere",
-            "dynamic-beam4",
-            "original8",
-            log="cohere-base.log",
-            message="Cohere · beam search và audio gốc",
-        )
-        fallback = output / "cohere-fallback.json"
-        run(
-            "consensus.py",
-            fallback,
-            output / "cohere/dynamic-beam4.json",
-            output / "cohere/original8.json",
-            "--method",
-            "medoid",
-            log="cohere-fallback.log",
-            message="Cohere · phục hồi đoạn lỗi",
-        )
-        run(
-            "cohere.py",
-            audio_dir,
-            output / "cohere",
-            "--plans",
-            plan,
-            log="cohere-pyannote.log",
-            message="Cohere · biên Pyannote 12 giây",
-        )
-        run(
-            "gipformer.py",
-            audio_dir,
-            output / "gipformer",
-            "--model",
-            "gipformer",
-            "--windows",
-            20,
-            log="gipformer-base.log",
-            message="Gipformer · đoạn 20 giây",
-        )
-        run(
+        gipformer_plan = start(
             "gipformer.py",
             audio_dir,
             output / "gipformer",
@@ -181,20 +140,32 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
             "--plans",
             plan,
             log="gipformer-pyannote.log",
-            message="Gipformer · biên Pyannote 12 giây",
         )
-        anchor = output / "cohere/original8.json"
+        background.append(gipformer_plan[0])
+        run(
+            "cohere.py",
+            audio_dir,
+            output / "cohere",
+            "--plans",
+            plan,
+            log="cohere.log",
+            message="Cohere · biên Pyannote 12 giây",
+        )
+        notify("Gipformer · đoạn 20 giây và biên Pyannote 12 giây")
+        finish(*gipformer_base, "Gipformer · đoạn 20 giây")
+        finish(*gipformer_plan, "Gipformer · biên Pyannote 12 giây")
+        # Timestamps follow the Cohere segments on Pyannote boundaries (<= 12 s).
+        anchor = output / "cohere/continuous-speaker-12s.json"
         run(
             "fusion.py",
             output / "combined.json",
-            fallback,
             output / "gipformer/gipformer-20s-modified_beam_search.json",
-            output / "cohere/continuous-speaker-12s.json",
+            anchor,
             output / "gipformer/continuous-speaker-12s.json",
             "--anchor",
             anchor,
             log="consensus.log",
-            message="Gộp 4 transcript và căn timestamp",
+            message="Gộp 3 transcript và căn timestamp",
         )
         result = json.loads((output / "combined.json").read_text())
         result.update(
@@ -221,3 +192,8 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
         if progress:
             write_json(progress, {"stage": "failed", "message": str(error)})
         raise
+    finally:
+        for process in background:
+            if process.poll() is None:
+                process.kill()
+                process.wait()

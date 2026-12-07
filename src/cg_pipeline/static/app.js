@@ -142,7 +142,7 @@ function stopAudio() {
   activeAudio = null;
 }
 function renderConfig() {
-  $("run-config").replaceChildren(...["Cohere + Gipformer · 4 bản chép", "Pyannote · 3 người", "Giữ toàn bộ audio"].map(t => el("span", "tag", t)));
+  $("run-config").replaceChildren(...["Cohere + Gipformer · 3 bản chép", "Pyannote · 3 người", "Giữ toàn bộ audio"].map(t => el("span", "tag", t)));
 }
 function renderJob() {
   if (!current) return;

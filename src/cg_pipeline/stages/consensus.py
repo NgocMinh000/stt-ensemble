@@ -1,16 +1,11 @@
-"""Reference-free transcript consensus on identical audio windows."""
+"""Reference-free word voting across independent ASR transcripts of the same audio."""
 
 from __future__ import annotations
 
-import argparse
-import json
 from collections import Counter
-from pathlib import Path
 
 from rapidfuzz.distance import Levenshtein
 from text import normalize
-
-from cg_pipeline.runtime.output import write_result
 
 
 def consensus(texts, *, align_gaps=False, longest_anchor=False):
@@ -58,70 +53,3 @@ def consensus(texts, *, align_gaps=False, longest_anchor=False):
             if word is not None:
                 voted.append(word)
     return " ".join(voted)
-
-
-def medoid(texts):
-    sequences = [normalize(text).split() for text in texts]
-    distances = [
-        sum(Levenshtein.distance(a, b) / max(len(a), len(b), 1) for b in sequences)
-        for a in sequences
-    ]
-    return texts[min(range(len(texts)), key=lambda i: distances[i])]
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("output", type=Path)
-    parser.add_argument("inputs", nargs="+", type=Path)
-    parser.add_argument("--method", choices=["medoid"], default="medoid")
-    args = parser.parse_args()
-    if args.output.exists():
-        parser.error("Output already exists")
-    sources = [json.loads(p.read_text()) for p in args.inputs]
-    first = sources[0]
-    spans = [(s["start"], s["end"]) for s in first["segments"]]
-    for source in sources[1:]:
-        if source["source_sha256"] != first["source_sha256"] or spans != [
-            (s["start"], s["end"]) for s in source["segments"]
-        ]:
-            raise ValueError("Consensus requires identical source and boundaries")
-    segments = []
-    for i, (start, end) in enumerate(spans):
-        candidates = [source["segments"][i] for source in sources]
-        good = [s for s in candidates if s.get("status") != "needs_review"]
-        texts = [s["text"] for s in (good or candidates)]
-        text = medoid(texts)
-        segments.append(
-            {
-                "start": start,
-                "end": end,
-                "text": text,
-                "candidate_texts": texts,
-                "status": "completed" if good else "needs_review",
-            }
-        )
-        if "speaker" in candidates[0]:
-            segments[-1]["speaker"] = candidates[0]["speaker"]
-    result = {
-        "segments": segments,
-        "source_sha256": first["source_sha256"],
-        "duration": first["duration"],
-        "method": args.method,
-        "inputs": [str(p) for p in args.inputs],
-        "reference_used_for_inference": False,
-        "seconds": sum(s.get("seconds", 0) for s in sources),
-        "status": "completed"
-        if all(s["status"] == "completed" for s in segments)
-        else "incomplete",
-    }
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    if "segmentation_plan" in first:
-        result["segmentation_plan"] = first["segmentation_plan"]
-    args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n")
-    write_result(
-        result, Path(args.output.stem), args.output.parent / "transcripts", overwrite=False
-    )
-
-
-if __name__ == "__main__":
-    main()

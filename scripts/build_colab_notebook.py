@@ -103,8 +103,8 @@ def main():
     4. Tải model → upload audio → chạy pipeline → nghe/đối chiếu → tải kết quả.
 
     **Cấu hình được giữ:** Pyannote cố định **3 người nói**, chia liên tục tối đa 12 giây
-    theo biên đổi người nói; Cohere gốc 8 giây + cân âm lượng/beam 4 và phục hồi;
-    Gipformer modified beam search 4 với đoạn 20 giây và biên Pyannote; gộp 4 transcript.
+    theo biên đổi người nói; Cohere theo biên Pyannote và phục hồi đoạn lỗi;
+    Gipformer modified beam search 4 với đoạn 20 giây và biên Pyannote; gộp 3 transcript.
     Không cắt bỏ khoảng audio bằng VAD. Cohere/Pyannote dùng CUDA, Gipformer ONNX dùng CPU.
     Các model được nạp **tuần tự trong tiến trình riêng**, không giữ cả ba cùng lúc trên GPU.
 
@@ -430,17 +430,14 @@ def main():
     ## 8. Nghe từng đoạn bên trái, đọc text/timestamp bên phải
 
     Chọn file, nhánh transcript và số đoạn. Có thể đối chiếu kết quả gộp với từng nhánh ASR.
-    Ô audio phát bản gốc tương ứng timestamp, không phải bản cân âm lượng.
+    Ô audio phát bản gốc tương ứng timestamp.
     Các nhánh có cách chia đoạn khác nhau nên số đoạn không tương đương giữa các nhánh.
     """)
     code('''
     import ipywidgets as widgets
 
     BRANCHES = {
-        "Kết quả cuối (gộp 4 transcript)": "transcript.json",
-        "Cohere: cân âm lượng + phục hồi": "cohere-fallback.json",
-        "Cohere: audio gốc 8 giây": "cohere/original8.json",
-        "Cohere: audio cân âm lượng, beam 4": "cohere/dynamic-beam4.json",
+        "Kết quả cuối (gộp 3 transcript)": "transcript.json",
         "Cohere: biên Pyannote": "cohere/continuous-speaker-12s.json",
         "Gipformer: 20 giây": "gipformer/gipformer-20s-modified_beam_search.json",
         "Gipformer: biên Pyannote": "gipformer/continuous-speaker-12s.json",

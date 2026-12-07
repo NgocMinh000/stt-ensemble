@@ -4,10 +4,10 @@ Dự án chỉ có một luồng nhận dạng tiếng Việt, dùng chung cho C
 
 ```text
 Audio -> FFmpeg mono 16 kHz -> Pyannote chọn biên 3 người nói
-      -> Cohere + Gipformer -> gộp 4 bản chép -> text và timestamp đoạn
+      -> Cohere + Gipformer -> gộp 3 bản chép -> text và timestamp đoạn
 ```
 
-Cohere chạy nhánh 8 giây có cân âm lượng/beam 4 và phục hồi bằng audio gốc; thêm một nhánh theo biên Pyannote tối đa 12 giây. Gipformer chạy nhánh 20 giây và nhánh theo biên Pyannote. Tổng cộng 5 lượt ASR để tạo 4 ứng viên. Giữ toàn bộ audio. Timestamp là mốc ước lượng bằng căn chỉnh text; đầu ra không gán nhãn người nói.
+Cohere chạy một nhánh theo biên Pyannote tối đa 12 giây, có phục hồi đoạn lỗi. Gipformer chạy nhánh 20 giây và nhánh theo biên Pyannote, trên CPU song song với Pyannote/Cohere trên GPU. Tổng cộng 3 lượt ASR để tạo 3 ứng viên; timestamp theo đoạn Cohere trên biên Pyannote. Giữ toàn bộ audio. Timestamp là mốc ước lượng bằng căn chỉnh text; đầu ra không gán nhãn người nói.
 
 Chưa có số đo WER được xác nhận cho cấu hình này. Xử lý hoàn tất không bảo đảm transcript đúng và đủ từng từ.
 
