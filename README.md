@@ -13,10 +13,15 @@ Chưa có số đo WER được xác nhận cho cấu hình này. Xử lý hoàn
 
 ## Cài và chuẩn bị model
 
-Yêu cầu Ubuntu, Python 3.12, FFmpeg, NVIDIA GPU/CUDA. Các phụ thuộc được khóa trong `uv.lock`.
+Yêu cầu Ubuntu, Python 3.12, FFmpeg, NVIDIA GPU/CUDA. Các phụ thuộc được khóa trong `uv.lock`. Hướng dẫn đầy đủ từng bước (yêu cầu phần cứng, token Hugging Face, xử lý lỗi): **[INSTALL.md](INSTALL.md)**.
+
+Tóm tắt:
 
 ```bash
-sudo apt-get install python3.12 python3.12-venv ffmpeg libsndfile1
+sudo apt-get update
+sudo apt-get install -y git python3.12 python3.12-venv ffmpeg libsndfile1
+git clone https://github.com/NgocMinh000/stt-ensemble.git
+cd stt-ensemble
 bash scripts/setup.sh
 .venv/bin/hf auth login
 .venv/bin/cg-stt download --models-dir models
