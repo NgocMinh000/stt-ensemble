@@ -149,7 +149,15 @@ bash run.sh input/audio.mp3 --models-dir models --output-dir output/test-001
 
 Thư mục output phải chưa tồn tại; pipeline không ghi đè. Kết quả là `output/test-001/transcript.json`, `transcript.txt`, `transcript.srt`, cùng các transcript thành phần và log từng bước.
 
-Thời gian tham khảo trên RTX 4060 Laptop: audio 10 phút mất khoảng 2 phút 50 giây; lần chạy đầu sau khi bật máy có thể lâu hơn vì phải nạp model từ đĩa.
+Thời gian tham khảo trên Tesla V100 32 GB (Cohere FP32, Gipformer trên CPU), đo với cấu hình hiện tại:
+
+| Audio | Độ dài | Thời gian xử lý |
+|---|---|---|
+| Giọng miền Bắc | 9 phút 50 giây | 78 giây |
+| Giọng miền Trung | 8 phút 4 giây | 67 giây |
+| Giọng miền Nam | 7 phút 28 giây | 66 giây |
+
+Khoảng 8 giây xử lý cho mỗi phút audio; phần lớn thời gian là Pyannote rồi Cohere trên GPU. Lần chạy đầu sau khi bật máy có thể lâu hơn vì phải nạp model từ đĩa. Chưa đo lại trên RTX 4060 với cấu hình này.
 
 Web demo (tùy chọn): `bash run-web.sh`, rồi mở <http://localhost:8765/>.
 
