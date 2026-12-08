@@ -106,9 +106,19 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
             notify(message)
             finish(*start(script, *parameters, log=log), message)
 
-        # Gipformer runs on CPU and needs no GPU result, so both of its passes run
-        # in the background while Pyannote and Cohere use the GPU. Outputs are
-        # identical to running them one after another.
+        run(
+            "planning.py",
+            audio_dir,
+            output,
+            log="pyannote.log",
+            message="Pyannote · vùng có tiếng nói và mốc đổi người nói",
+        )
+        document = json.loads((output / "plans.json").read_text())
+        document["plans"] = {"continuous-speaker-8s": document["plans"]["continuous-speaker-8s"]}
+        plan = output / "selected-plans.json"
+        write_json(plan, document)
+        # Gipformer runs on CPU, in the background while Cohere uses the GPU. Both of its
+        # passes stay inside the speech regions Pyannote found, as do the plan spans.
         gipformer_base = start(
             "gipformer.py",
             audio_dir,
@@ -117,20 +127,11 @@ def transcribe(audio, output_dir, *, models_dir="models", progress_file=None):
             "gipformer",
             "--windows",
             20,
+            "--speech",
+            output / "speech.json",
             log="gipformer-base.log",
         )
         background.append(gipformer_base[0])
-        run(
-            "planning.py",
-            audio_dir,
-            output,
-            log="pyannote.log",
-            message="Pyannote · mốc đổi 3 người nói",
-        )
-        document = json.loads((output / "plans.json").read_text())
-        document["plans"] = {"continuous-speaker-8s": document["plans"]["continuous-speaker-8s"]}
-        plan = output / "selected-plans.json"
-        write_json(plan, document)
         gipformer_plan = start(
             "gipformer.py",
             audio_dir,

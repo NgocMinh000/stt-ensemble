@@ -142,7 +142,7 @@ function stopAudio() {
   activeAudio = null;
 }
 function renderConfig() {
-  $("run-config").replaceChildren(...["Cohere + Gipformer · 3 bản chép", "Pyannote · 3 người", "Giữ toàn bộ audio"].map(t => el("span", "tag", t)));
+  $("run-config").replaceChildren(...["Cohere + Gipformer · 3 bản chép", "Pyannote · 1–5 người", "Bỏ đoạn im lặng"].map(t => el("span", "tag", t)));
 }
 function renderJob() {
   if (!current) return;
@@ -373,8 +373,12 @@ function createRow(segment, index) {
     segment.candidates.forEach((c) => {
       const line = el("p", "candidate");
       line.append(el("span", "candidate-label", c.label));
-      c.words.forEach(([word, differs]) => {
-        line.append(" ", el("span", differs ? "word-diff" : "", word));
+      // Number of other candidates that do not have this word here.
+      const others = segment.candidates.length - 1;
+      c.words.forEach(([word, disagree]) => {
+        const style =
+          !disagree ? "" : disagree >= others ? "word-diff" : "word-diff-partial";
+        line.append(" ", el("span", style, word));
       });
       compare.append(line);
     });

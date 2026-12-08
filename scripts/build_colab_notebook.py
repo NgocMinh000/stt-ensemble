@@ -51,7 +51,7 @@ def build_payload():
     files["pyproject.toml"] = pyproject.encode()
     files["requirements-colab.txt"] = requirements.encode()
     manifest = {
-        "preset": "pyannote-no-qwen", "num_speakers": 3,
+        "preset": "pyannote-no-qwen", "speakers": "1-5",
         "files": {name: hashlib.sha256(content).hexdigest() for name, content in files.items()},
         "uv_lock_sha256": hashlib.sha256((ROOT / "uv.lock").read_bytes()).hexdigest(),
     }
@@ -102,10 +102,11 @@ def main():
        Token cần quyền đọc cả hai repo gated. Không dán token vào mã nguồn.
     4. Tải model → upload audio → chạy pipeline → nghe/đối chiếu → tải kết quả.
 
-    **Cấu hình được giữ:** Pyannote cố định **3 người nói**, chia liên tục tối đa 8 giây
-    theo biên đổi người nói; Cohere theo biên Pyannote và phục hồi đoạn lỗi;
+    **Cấu hình được giữ:** Pyannote tự ước lượng **1–5 người nói**; chỉ nhận dạng vùng Pyannote
+    nghe thấy tiếng nói (gộp khoảng lặng < 2 giây, đệm 0,4 giây, bỏ vùng dưới −45 dB); chia tối đa
+    8 giây theo biên đổi người nói; Cohere theo biên Pyannote và phục hồi đoạn lỗi;
     Gipformer modified beam search 4 với đoạn 20 giây và biên Pyannote; gộp 3 transcript.
-    Không cắt bỏ khoảng audio bằng VAD. Cohere/Pyannote dùng CUDA, Gipformer ONNX dùng CPU.
+    Cohere/Pyannote dùng CUDA, Gipformer ONNX dùng CPU.
     Các model được nạp **tuần tự trong tiến trình riêng**, không giữ cả ba cùng lúc trên GPU.
 
     Đầu ra: text và timestamp **theo đoạn, xấp xỉ**, không phải căn chỉnh từng từ.
@@ -606,8 +607,8 @@ def main():
       Pipeline không tự giảm beam hoặc đổi model vì việc đó làm thay cấu hình đối chiếu.
     - **T4:** Cohere dùng FP32; chưa có số đo VRAM/thời gian/WER trên T4.
       Đổi precision có thể làm transcript khác với máy BF16 trước đây.
-    - **Audio có số người nói khác 3:** bản này vẫn giữ preset 3 người nói đã chọn; cần đổi cấu hình
-      pipeline có chủ đích trước khi dùng để so sánh.
+    - **Số người nói:** Pyannote tự ước lượng trong khoảng 1–5; ước lượng có thể lệch, nhưng chỉ
+      ảnh hưởng điểm cắt đoạn vì transcript không gán nhãn người nói.
     - **Runtime bị ngắt:** tải lại notebook và model. Transcript đang xử lý có thể chưa hoàn tất;
       các giai đoạn không có cơ chế resume toàn bộ job. Hãy tải kết quả sau mỗi phiên.
 

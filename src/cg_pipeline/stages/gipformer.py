@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import sherpa_onnx
 import soundfile as sf
-from plans import attach_plan, load_plans
+from plans import attach_plan, load_plans, load_speech
 
 from cg_pipeline.runtime.audio import plan_segments
 from cg_pipeline.runtime.output import write_result
@@ -24,6 +24,9 @@ def main():
     parser.add_argument("--model", choices=["gipformer"], default="gipformer")
     parser.add_argument("--windows", nargs="+", type=int, choices=[20], default=[20])
     parser.add_argument("--plans", type=Path)
+    parser.add_argument(
+        "--speech", type=Path, help="Speech regions (speech.json); fixed windows stay inside them"
+    )
     parser.add_argument("--skip-existing", action="store_true")
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
@@ -32,6 +35,8 @@ def main():
         raise ValueError("Expected 16 kHz")
     manifest = json.loads((args.audio_dir / "manifest.json").read_text())
     plans = load_plans(args.plans, args.audio_dir)
+    if not plans and args.speech is None:
+        parser.error("Fixed windows need --speech")
     root = Path(os.environ["CG_MODELS_DIR"]) / "gipformer"
     runs = (
         [(name, plan["window"], "modified_beam_search") for name, plan in plans.items()]
@@ -62,9 +67,14 @@ def main():
         )
         started = time.monotonic()
         segments = []
-        spans = plan_segments(audio, [(0, len(audio) / sr)], window, padding=0)
         if plan_name:
             spans = plans[plan_name]["spans"]
+        else:
+            # Fixed windows inside speech regions only: silence is never decoded.
+            regions = [
+                (start / sr, end / sr) for start, end in load_speech(args.speech, args.audio_dir)
+            ]
+            spans = plan_segments(audio, regions, window, padding=0)
         for i, (start, end) in enumerate(spans, 1):
             stream = recognizer.create_stream()
             clip = audio[start:end]

@@ -3,11 +3,13 @@
 Dự án chỉ có một luồng nhận dạng tiếng Việt, dùng chung cho CLI, Python và web demo.
 
 ```text
-Audio -> FFmpeg mono 16 kHz -> Pyannote chọn biên 3 người nói
+Audio -> FFmpeg mono 16 kHz -> Pyannote: vùng có tiếng nói + biên đổi người nói (1–5 người)
       -> Cohere + Gipformer -> gộp 3 bản chép -> text và timestamp đoạn
 ```
 
-Cohere chạy một nhánh theo biên Pyannote tối đa 8 giây, có phục hồi đoạn lỗi; đoạn Cohere không phục hồi được dùng text Gipformer của đúng đoạn đó. Gipformer chạy nhánh 20 giây và nhánh theo biên Pyannote, trên CPU song song với Pyannote/Cohere trên GPU. Tổng cộng 3 lượt ASR để tạo 3 ứng viên; timestamp theo đoạn Gipformer trên biên Pyannote. Giữ toàn bộ audio. Timestamp là mốc ước lượng bằng căn chỉnh text; đầu ra không gán nhãn người nói.
+Cohere chạy một nhánh theo biên Pyannote tối đa 8 giây, có phục hồi đoạn lỗi; đoạn Cohere không phục hồi được dùng text Gipformer của đúng đoạn đó. Gipformer chạy nhánh 20 giây và nhánh theo biên Pyannote, trên CPU song song với Pyannote/Cohere trên GPU. Tổng cộng 3 lượt ASR để tạo 3 ứng viên; timestamp theo đoạn Gipformer trên biên Pyannote.
+
+Pyannote tự ước lượng 1–5 người nói. Model ASR bịa chữ trên đoạn không có tiếng nói, nên chỉ vùng Pyannote nghe thấy tiếng nói được nhận dạng: lượt nói cách nhau dưới 2 giây được gộp, mỗi vùng đệm 0,4 giây hai bên (theo mặc định VAD của faster-whisper), vùng có đỉnh âm lượng dưới −45 dB bị bỏ. Khoảng im lặng giữa các vùng không có đoạn trong transcript. Timestamp là mốc ước lượng bằng căn chỉnh text; đầu ra không gán nhãn người nói.
 
 Chưa có số đo WER được xác nhận cho cấu hình này. Xử lý hoàn tất không bảo đảm transcript đúng và đủ từng từ.
 
@@ -34,7 +36,7 @@ Quyền truy cập [Cohere](https://huggingface.co/CohereLabs/cohere-transcribe-
 
 Mở [notebook tự chứa pipeline](notebooks/cohere_gipformer_pyannote_colab.ipynb) bằng Colab → File → Upload notebook, chọn GPU rồi chạy lần lượt. Notebook tải đúng ba model, cho upload nhiều audio, nghe từng đoạn cạnh transcript, tải JSON/TXT/SRT và tùy chọn so sánh WER với ground truth. Không cần upload repo hoặc ZIP riêng.
 
-Cohere tự chọn BF16 khi GPU hỗ trợ native; T4 dùng FP32. Có thể đặt biến môi trường `CG_COHERE_DTYPE=auto|bfloat16|float32`. Chưa đo VRAM, thời gian hoặc WER trên Colab/T4. Notebook giữ preset 3 người nói và không có web server.
+Cohere tự chọn BF16 khi GPU hỗ trợ native; T4 dùng FP32. Có thể đặt biến môi trường `CG_COHERE_DTYPE=auto|bfloat16|float32`. Chưa đo VRAM, thời gian hoặc WER trên Colab/T4. Notebook không có web server.
 
 Notebook nhúng snapshot source; sau khi sửa pipeline, tạo lại bằng `.venv/bin/python scripts/build_colab_notebook.py`. Requirements được xuất có hash từ `uv.lock`, bỏ phụ thuộc web, và cài vào Python 3.12 riêng trong Colab.
 

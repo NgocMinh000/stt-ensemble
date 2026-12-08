@@ -790,6 +790,10 @@ h1 {
   color: #d32f2f;
   font-weight: 600;
 }
+.word-diff-partial {
+  color: #e08a00;
+  font-weight: 600;
+}
 .review-actions {
   display: flex;
   gap: 12px;

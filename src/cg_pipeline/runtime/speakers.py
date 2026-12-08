@@ -11,7 +11,12 @@ from .audio import SAMPLE_RATE
 
 
 def detect_speakers(
-    audio: np.ndarray, model_dir: Path, device: str, num_speakers: int | None = None
+    audio: np.ndarray,
+    model_dir: Path,
+    device: str,
+    num_speakers: int | None = None,
+    min_speakers: int | None = None,
+    max_speakers: int | None = None,
 ) -> dict:
     import torch
     from pyannote.audio import Pipeline
@@ -25,7 +30,15 @@ def detect_speakers(
     with torch.inference_mode():
         output = diarizer(
             {"waveform": torch.from_numpy(audio).unsqueeze(0), "sample_rate": SAMPLE_RATE},
-            **({"num_speakers": num_speakers} if num_speakers is not None else {}),
+            **{
+                key: value
+                for key, value in {
+                    "num_speakers": num_speakers,
+                    "min_speakers": min_speakers,
+                    "max_speakers": max_speakers,
+                }.items()
+                if value is not None
+            },
         )
     result = {}
     for key in ("speaker_diarization", "exclusive_speaker_diarization"):

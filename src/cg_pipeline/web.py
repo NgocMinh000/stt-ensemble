@@ -26,39 +26,79 @@ from .runtime.audio import AUDIO_SUFFIXES
 from .stages.text import normalize
 from .web_store import ExperimentStore
 
-
 # Per-segment candidates shown beside the final text, on the same Pyannote boundaries.
 CANDIDATES = [
     ("Gipformer 8s", "gipformer/continuous-speaker-8s.json"),
     ("Cohere 8s", "cohere/continuous-speaker-8s.json"),
 ]
+# Fixed 20 s windows do not share those boundaries: its words are placed on the Gipformer 8s
+# segments by text alignment, as fusion does for the final text (approximate at the edges).
+WINDOWED = ("Gipformer 20s", "gipformer/gipformer-20s-modified_beam_search.json")
+
+
+def align_to_segments(words: list[str], anchors: list[list[str]]) -> list[list[str]]:
+    """Distribute words over the anchor segments by aligning them to the anchors' words."""
+    reference = [word for anchor in anchors for word in anchor]
+    owners = [index for index, anchor in enumerate(anchors) for _ in anchor]
+    assigned = [[] for _ in anchors]
+    if not owners:
+        return assigned
+    for edit in Levenshtein.opcodes(reference, words):
+        if edit.tag == "delete":
+            continue
+        length = edit.dest_end - edit.dest_start
+        for offset, word in enumerate(words[edit.dest_start : edit.dest_end]):
+            if edit.tag == "insert":
+                owner = owners[max(0, edit.src_start - 1)]
+            else:
+                span = edit.src_end - edit.src_start
+                owner = owners[edit.src_start + min(span - 1, offset * span // max(1, length))]
+            assigned[owner].append(word)
+    return assigned
 
 
 def attach_candidates(pipeline: Path, segments: list[dict]) -> None:
-    """Add each candidate's words, marking those that differ from the other candidate."""
+    """Add each candidate's words with how many other candidates disagree with each word."""
     by_span = []
     for _, name in CANDIDATES:
         document = read_json(pipeline / name)
         if document is None:
             return
         by_span.append(
-            {(round(s["start"], 3), round(s["end"], 3)): s["text"] for s in document["segments"]}
+            {
+                (round(s["start"], 3), round(s["end"], 3)): normalize(s["text"]).split()
+                for s in document["segments"]
+            }
         )
+    labels = [label for label, _ in CANDIDATES]
+    windowed = read_json(pipeline / WINDOWED[1])
+    if windowed is not None:
+        keys = list(by_span[0])
+        words = normalize(" ".join(s["text"] for s in windowed["segments"])).split()
+        placed = align_to_segments(words, [by_span[0][key] for key in keys])
+        by_span.append(dict(zip(keys, placed, strict=True)))
+        labels.append(WINDOWED[0])
     for segment in segments:
         key = (round(segment["start"], 3), round(segment["end"], 3))
         if not all(key in spans for spans in by_span):
             continue
-        words = [normalize(spans[key]).split() for spans in by_span]
-        differs = [[True] * len(w) for w in words]
-        for edit in Levenshtein.opcodes(words[0], words[1]):
-            if edit.tag == "equal":
-                differs[0][edit.src_start : edit.src_end] = [False] * (edit.src_end - edit.src_start)
-                differs[1][edit.dest_start : edit.dest_end] = [False] * (
-                    edit.dest_end - edit.dest_start
-                )
+        words = [spans[key] for spans in by_span]
+        disagree = [[0] * len(w) for w in words]
+        for i, mine in enumerate(words):
+            for j, other in enumerate(words):
+                if i == j:
+                    continue
+                matched = [False] * len(mine)
+                for edit in Levenshtein.opcodes(mine, other):
+                    if edit.tag == "equal":
+                        matched[edit.src_start : edit.src_end] = [True] * (
+                            edit.src_end - edit.src_start
+                        )
+                for k, ok in enumerate(matched):
+                    disagree[i][k] += not ok
         segment["candidates"] = [
             {"label": label, "words": [[w, d] for w, d in zip(ws, ds, strict=True)]}
-            for (label, _), ws, ds in zip(CANDIDATES, words, differs, strict=True)
+            for label, ws, ds in zip(labels, words, disagree, strict=True)
         ]
 
 
@@ -183,7 +223,11 @@ def create_app(root: Path | None = None, *, execute_jobs: bool = True) -> FastAP
 
     @app.post("/api/runs", status_code=201)
     def create_run(request: RunRequest):
-        config = {"pipeline": "cohere-gipformer", "preset": "pyannote-no-qwen", "num_speakers": 3}
+        config = {
+            "pipeline": "cohere-gipformer",
+            "preset": "pyannote-no-qwen",
+            "speakers": "1-5 (Pyannote estimate)",
+        }
         with store.lock:
             return store.create(request.file_id, config, request.name)
 

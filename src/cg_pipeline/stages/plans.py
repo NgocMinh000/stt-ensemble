@@ -40,3 +40,23 @@ def attach_plan(result, plan):
     for segment, speaker in zip(result["segments"], plan.get("speakers", [])):
         if speaker is not None:
             segment["speaker"] = speaker
+
+
+def load_speech(path: Path, audio_dir: Path):
+    """Speech regions (sample indices) derived from Pyannote; recognition stays inside them."""
+    document = json.loads(path.read_text())
+    manifest = json.loads((audio_dir / "manifest.json").read_text())
+    if document["source_sha256"] != manifest["source_sha256"]:
+        raise ValueError("Speech regions belong to different audio")
+    regions = [tuple(region) for region in document["regions"]]
+    frames = sf.info(audio_dir / "original.wav").frames
+    previous = 0
+    for start, end in regions:
+        if not (
+            isinstance(start, int) and isinstance(end, int) and previous <= start < end <= frames
+        ):
+            raise ValueError("Invalid or overlapping speech regions")
+        previous = end
+    if not regions:
+        raise ValueError("No speech regions")
+    return regions
